@@ -1,0 +1,25 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "Papyrus Econ"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Interactive Model
+    right:
+      - icon: github
+        href: https://github.com/Dope-Am-In/E-Konomy
+        aria-label: GitHub
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css
+    toc: true
+    toc-depth: 3
+    html-math-method: katex
+    code-fold: true
+    smooth-scroll: true
+    page-layout: article

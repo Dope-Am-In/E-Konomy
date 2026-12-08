@@ -1,0 +1,353 @@
+---
+title: "Two-Class Fluid Macroeconomics: Eclipsing Technology, Luxury Demand & Sraffian Floors"
+subtitle: "An interactive exploration of 5 production functions, non-homothetic consumption, Fokker-Planck PDEs, and 10,000-agent Monte Carlo duality"
+format:
+  html:
+    toc: true
+---
+
+> **How to read this page:** Every section below pairs **plain-language intuition**, **collapsible formal math**, and **live interactive controls** so you can toggle production functions, Sraffian input-output coupling ($\gamma$), and fluid-vs-particle views in real time.
+
+```{ojs}
+//| echo: false
+Plotly = require("https://cdn.plot.ly/plotly-2.35.2.min.js")
+modelData = FileAttachment("data/model_results.json").json()
+```
+
+---
+
+## 0. What We Are Modelling — And What Counts as Equilibrium?
+
+Standard macroeconomic models assume a single representative consumer buying one composite good and technology that lifts wages forever. Here we drop both assumptions to ask: **what happens to wages, profits, goods sold, and wealth inequality when Labor-Augmenting Technology ($\alpha$) boosts worker productivity at first, then eclipses human labor?**
+
+* **The Cast (Two Classes, Two Baskets):** Population mass $P = \int g(x,t)\,dx$ is split at $\theta$ into **Workers ($x < \theta$)** who earn wage $w(t)$ and buy **Normal Goods** up to $E_{n,\max} = p_n q_{n,\max}$, and **Capital Owners ($x \ge \theta$)** who hire $k$ workers alongside $\alpha(t)$, earn profits $\pi$, reinvest $s_c$, and buy **Luxury Goods** above the discrete jump $E_{\ell,\min} > E_{n,\max}$.
+* **What We Solve For:** At each instant $t$, we solve for the market-clearing **wage $w(t)$**, **luxury price $p_\ell(t)$**, **sectoral capital split $\mu(t)$**, and **employment rate $e(t)$**. Over time $t$, we solve for the evolving population density **$g(x, t)$**.
+
+| Equilibrium Concept | Plain-English Meaning | Mathematical Condition |
+| :--- | :--- | :--- |
+| **Static Market Clearing** | Every hired worker comes from the worker pool; every good produced is bought; equal profit per unit capital across sectors; zero money leaks (Walras's Law). | $L_d \le L_s$, $Q_n^{\text{gross}} = Q_n^{\text{cons}} + I_n + \gamma Q_\ell$, $Q_\ell^{\text{gross}} = Q_\ell^{\text{cons}}$, $\pi_n/x = \pi_\ell/x$. |
+| **Stationary Steady State** | Population density stops changing shape: drift from savings/mobility balances depreciation and shocks, with zero net flow across any $x$. | $\frac{\partial g}{\partial t} = 0$, probability flux $J(x) = 0$. |
+| **Steady-Growth State (BGP)** | Output grows at constant rate $g^*$; in the co-moving frame $\tilde{x} = x / e^{g^* t}$, the *relative* distribution $\tilde{g}(\tilde{x})$ becomes stationary (stable Gini & class shares). | $\frac{\partial \tilde{g}}{\partial t} = 0$ with effective drift $\tilde{v}(\tilde{x}) - g^*\tilde{x}$. |
+| **Divergent / Eclipse Regime** | No shared Balanced Growth Path exists: labor share $s_L \to 0$, normal consumer demand stagnates, and wealth concentrates in an expanding Pareto tail (Gini $\to 1$). | $s_L(t) \to 0$, $\text{Gini}(t) \uparrow$, bifurcation across $\theta$. |
+
+::: {.callout-note collapse="true"}
+### Toggle Formal Equations (Closure & Fluid PDE)
+
+1. **Labor Market Clearing:** $\int_{\theta}^{x_{\max}} k^*(x,t)\,g(x,t)\,dx \le \int_{x_{\min}}^{\theta} g(x,t)\,dx$.
+2. **Sraffian Normal-Goods Clearing:** $Q_n^{\text{gross}} = Q_n^{\text{cons}} + I_n + \gamma Q_\ell^{\text{gross}}$ (numéraire $p_n \equiv 1$).
+3. **Luxury-Goods Clearing:** $Q_\ell^{\text{gross}} = Q_\ell^{\text{cons}}$, with free-entry pricing $p_\ell = (1 + \gamma)p_n$ under symmetric technology.
+4. **Langevin SDE $\Longleftrightarrow$ Continuity / Fokker-Planck PDE:**
+   $$dx_i = v(x_i, t)\,dt + \sigma(x_i)\,dW_i \quad \Longleftrightarrow \quad \frac{\partial g}{\partial t} + \frac{\partial}{\partial x}\!\left[\big(v(x,t) - D'(x)\big)g - D(x)\frac{\partial g}{\partial x}\right] = 0, \qquad J(x_{\min}) = J(x_{\max}) = 0.$$
+:::
+
+---
+
+## 1. Physics & Mathematical Tools: What Each Does, Why We Chose It & Alternatives
+
+| Tool / Engine | What It Does & What the Math Does | Why This Choice | Key Alternatives |
+| :--- | :--- | :--- | :--- |
+| **Fokker-Planck / Continuity PDE** *(Eulerian fluid)* | Evolves population density $g(x,t)$ via $\partial_t g + \partial_x J = 0$, $J = (v - D')g - D\partial_x g$, balancing savings/depreciation drift $v$ against random-shock diffusion $D = \frac{1}{2}\sigma^2$. Chang-Cooper finite-volume scheme conserves mass to $10^{-14}$. | Noise-free steady states, closed-form tail exponents, exact BGP stability criteria. | **Boltzmann kinetic integrals** (pairwise trades), **Navier-Stokes** (adds inertia), **HJB + KF Mean-Field Games** (Achdou–Moll HACT with forward-looking utility optimization). |
+| **Langevin SDE / Monte Carlo** *(Lagrangian particles)* | Tracks $N=10{,}000$ individual agents via $dx_i = v(x_i,t)\,dt + \sigma(x_i)\,dW_i$ with reflecting walls $[x_{\min}, x_{\max}]$. | Exact stochastic dual of the PDE (validates convergence via ~3% KS distance) and naturally handles discrete thresholds $\theta$. | **Network ABMs** (explicit firm-worker graphs; no PDE dual), **Krusell-Smith projection** (misses fat tails). |
+| **Co-Moving BGP Frame** ($\tilde{x} = x/e^{g^* t}$) | Shifts coordinates onto the growth wave $e^{g^* t}$, adding drag $-g^*\tilde{x}$ so growing economies can be tested for stationary relative inequality ($\partial_t \tilde{g} = 0$). | Separates aggregate *growth* from *distribution* cleanly. | **Log-wealth coordinates** ($z = \ln x$), or detrending by aggregate GDP $Y(t)$. |
+| **Sraffian / Leontief Coupling** ($\gamma$) | Requires $\gamma$ units of Normal goods per Luxury unit ($Q_n^{\text{int}} = \gamma Q_\ell$), turning Normal goods into Sraffian basic commodities. | Minimal 1-parameter test of whether upstream supply chains put a floor under normal output and wages. | **Full $M \times M$ Leontief network**, or **CES intermediate substitution**. |
+
+---
+
+## 2. Generalized Equations: Profits, Exact Steady State & Labor Participation
+
+* **Generalized Income & Profits** (by Euler's Theorem for any CRS $F_j(k, x, \alpha)$):
+  $$y_W(x,t) = w(t)\,e(t), \qquad \pi(x,t) = \tilde{p}_j F_j - w k_j^* = \underbrace{\tilde{p}_j \frac{\partial F_j}{\partial x}}_{r(t)}\,x = \big(1 - s_L(\alpha)\big)\tilde{p}_j Y_j$$
+* **Exact Generalized Zero-Flux Steady-State / BGP Density $g^*(x)$:**
+  $$g^*(x) = \frac{\mathcal{N}}{D(x)}\exp\!\left(\int_{x_{\min}}^{x} \frac{v(u) - g^* u}{D(u)}\,du\right)$$
+  * Workers ($x < \theta$, additive $D_W = \frac{1}{2}\sigma_W^2$): **Gaussian / Boltzmann-Gibbs bulk**.
+  * Capitalists ($x \ge \theta$, multiplicative $D_C(x) = \frac{1}{2}\sigma_C^2 x^2$, profit drift $v_C = (s_c r - \delta - g^*)x$): **Exact Pareto power-law tail** $g^*_C(x) \propto x^{-(1+\mu_P)}$ with:
+    $$\mu_P = 1 - \frac{2\big(s_c\, r(\alpha) - \delta - g^*\big)}{\sigma_C^2}$$
+  * **Exact BGP Stability Condition:** A finite-mean steady-growth state exists **iff $\mu_P > 1 \iff s_c r(\alpha) < \delta + g^*$**. Once eclipsing tech pushes $r(\alpha)$ above $(\delta + g^*)/s_c$, the Pareto tail blows up and inequality diverges.
+* **Labor Participation Over Time:**
+  * *Value-added participation ($s_L$):* $\frac{\dot{s}_L}{s_L} = \frac{\dot{w}}{w} + \frac{\dot{P}_W}{P_W} - \frac{\dot{Y}}{Y}$; collapses when $\alpha > \alpha^*$ even at 100% employment.
+  * *Headcount participation ($e$ under wage floor $w \ge w_{\min}$):* $e(t) = \min\!\big(1, \int_\theta k^*(w_{\min}, x, \alpha)g\,dx / P_W\big)$, generating technological unemployment $u(t) = 1 - e(t) > 0$.
+
+---
+
+## Layer S1: Five Production Functions (Live Playground)
+
+How does rising technology $\alpha$ affect worker productivity ($\text{MPL} = \partial Y / \partial k$) and the labor share $s_L = k \cdot \text{MPL} / Y$? Toggle between **Cobb-Douglas**, **CES**, **Leontief**, **Linear**, and **Task-Based (Acemoglu–Restrepo)** and drag the sliders below.
+
+::: {.control-panel}
+```{ojs}
+//| echo: false
+viewof prodChoice = Inputs.select(
+  ["task_based", "ces", "cobb_douglas", "leontief", "linear"],
+  {
+    label: "Production Function",
+    value: "task_based",
+    format: d => ({
+      task_based: "Task-Based (Acemoglu–Restrepo: Augmenting → Eclipsing)",
+      ces: "CES (Constant Elasticity of Substitution)",
+      cobb_douglas: "Cobb-Douglas (σ = 1 Baseline)",
+      leontief: "Leontief (σ → 0 Fixed Proportions)",
+      linear: "Linear (σ → ∞ Perfect Substitutes)"
+    })[d]
+  }
+)
+
+viewof sigmaVal = Inputs.range([0.4, 3.0], {value: 1.5, step: 0.05, label: "Elasticity σ (CES / Task-Based)"})
+viewof alphaStar = Inputs.range([1.0, 6.0], {value: 2.5, step: 0.1, label: "Eclipse Threshold α* (Task-Based)"})
+viewof mVal = Inputs.range([1.0, 5.0], {value: 2.5, step: 0.1, label: "Displacement Steepness m (Task-Based)"})
+viewof kRef = Inputs.range([5, 40], {value: 19, step: 1, label: "Workers per Capitalist k"})
+```
+:::
+
+```{ojs}
+//| echo: false
+s1Live = {
+  const alphas = Array.from({length: 140}, (_, i) => 0.25 + (9.75 * i) / 139);
+  const x = 1.0;
+  const k = kRef;
+  const sig = Math.abs(sigmaVal - 1.0) < 0.03 ? 1.03 : sigmaVal;
+  const rho = (sig - 1.0) / sig;
+
+  const evalFn = (a) => {
+    if (prodChoice === "cobb_douglas") {
+      const beta = 0.65, nu = 0.5;
+      const Y = Math.pow(a, nu) * Math.pow(x, 1 - beta) * Math.pow(k, beta);
+      const mpl = beta * Y / k;
+      return {Y, mpl, ls: beta};
+    }
+    if (prodChoice === "ces") {
+      const omega = 0.35, nu = 0.25;
+      const z = omega * Math.pow(a * x, rho) + (1 - omega) * Math.pow(k, rho);
+      const Y = Math.pow(a, nu) * Math.pow(z, 1 / rho);
+      const mpl = (1 - omega) * (Y / z) * Math.pow(k, rho - 1);
+      return {Y, mpl, ls: (k * mpl) / Y};
+    }
+    if (prodChoice === "leontief") {
+      const cap = 22.0 * Math.pow(a, 0.6) * x;
+      const lab = 1.0 * Math.pow(a, 0.4) * k;
+      const Y = Math.min(cap, lab);
+      const mpl = lab <= cap ? Math.pow(a, 0.4) : 0.0;
+      return {Y, mpl, ls: Y > 0 ? (k * mpl) / Y : 0};
+    }
+    if (prodChoice === "linear") {
+      const Y = Math.pow(a, 1.2) * x + Math.pow(a, 0.2) * k;
+      const mpl = Math.pow(a, 0.2);
+      return {Y, mpl, ls: (k * mpl) / Y};
+    }
+    // task_based
+    const nu = 0.65, phi0 = 0.70;
+    const phi = phi0 / (1.0 + Math.pow(a / alphaStar, mVal));
+    const z = phi * Math.pow(k, rho) + (1 - phi) * Math.pow(a * x, rho);
+    const Y = Math.pow(a, nu) * Math.pow(z, 1 / rho);
+    const mpl = phi * (Y / z) * Math.pow(k, rho - 1);
+    return {Y, mpl, ls: (k * mpl) / Y};
+  };
+
+  const pts = alphas.map(evalFn);
+  return {
+    alphas,
+    Y: pts.map(p => p.Y),
+    mpl: pts.map(p => p.mpl),
+    ls: pts.map(p => p.ls)
+  };
+}
+
+{
+  const div = html`<div style="width:100%;height:420px;"></div>`;
+  Plotly.newPlot(div, [
+    {x: s1Live.alphas, y: s1Live.mpl, name: "MPL (Worker Productivity)", line: {color: "#2563eb", width: 3}},
+    {x: s1Live.alphas, y: s1Live.ls, name: "Labor Share (s_L)", yaxis: "y2", line: {color: "#dc2626", width: 3, dash: "dash"}},
+    {x: s1Live.alphas, y: s1Live.Y.map(v => v / Math.max(...s1Live.Y)), name: "Output Y (normalized)", yaxis: "y2", line: {color: "#16a34a", width: 2, dash: "dot"}}
+  ], {
+    title: `Live S1 Dynamics: ${prodChoice.replace("_", " ").toUpperCase()}`,
+    xaxis: {title: "Technology Level (α)"},
+    yaxis: {title: "Marginal Product of Labor (MPL)", rangemode: "tozero"},
+    yaxis2: {title: "Labor Share / Normalized Output", overlaying: "y", side: "right", range: [0, 1.05]},
+    legend: {orientation: "h", y: -0.22},
+    margin: {t: 45, r: 65, b: 75, l: 65}
+  }, {responsive: true});
+  return div;
+}
+```
+
+---
+
+## Layers S2 & S3: Non-Homothetic Demand & The Sraffian $\gamma$-Floor
+
+What happens to aggregate **normal goods** vs. **luxury goods** when $\alpha$ eclipses labor—and what changes if luxury production requires $\gamma$ units of normal goods as upstream intermediate inputs?
+
+::: {.control-panel}
+```{ojs}
+//| echo: false
+viewof s3Mode = Inputs.radio(
+  ["symmetric", "asymmetric"],
+  {
+    label: "Sectoral Automation Regime",
+    value: "asymmetric",
+    format: d => d === "symmetric"
+      ? "Symmetric (Normal & Luxury automate together: α*_n = α*_l = 2.5)"
+      : "Asymmetric Baumol Bottleneck (Normal harder to automate: α*_n = 5.0 > α*_l = 1.5)"
+  }
+)
+
+viewof gammaChoice = Inputs.radio(
+  ["0.00", "0.25", "0.50"],
+  {label: "Sraffian Input-Output Coupling γ (Normal inputs per Luxury unit)", value: "0.25"}
+)
+```
+:::
+
+```{ojs}
+//| echo: false
+{
+  const d = modelData.s2_s3[s3Mode][gammaChoice];
+  const d0 = modelData.s2_s3[s3Mode]["0.00"];
+  const a = modelData.s2_s3.alpha;
+
+  const div = html`<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <div id="p1" style="height:370px;"></div>
+    <div id="p2" style="height:370px;"></div>
+  </div>`;
+
+  Plotly.newPlot(div.querySelector("#p1"), [
+    {x: a, y: d.Q_n_cons, name: "Normal (Worker Consumption)", line: {color: "#2563eb", width: 2.5}},
+    {x: a, y: d.Q_n_int, name: "Normal (Luxury B2B Input γ·Q_l)", line: {color: "#f59e0b", width: 2.5, dash: "dash"}},
+    {x: a, y: d.Q_lux, name: "Luxury Output (Q_l)", line: {color: "#9333ea", width: 3}}
+  ], {
+    title: `Goods Aggregation (γ = ${gammaChoice})`,
+    xaxis: {title: "Technology (α)"},
+    yaxis: {title: "Real Volume"},
+    legend: {orientation: "h", y: -0.26},
+    margin: {t: 45, b: 85, l: 55, r: 20}
+  }, {responsive: true});
+
+  Plotly.newPlot(div.querySelector("#p2"), [
+    {x: a, y: d.wage, name: `Wage w (γ = ${gammaChoice})`, line: {color: "#0f766e", width: 3}},
+    {x: a, y: d0.wage, name: "Wage w (γ = 0.00 baseline)", line: {color: "#94a3b8", width: 2, dash: "dot"}},
+    {x: a, y: d.gini, name: "Income Gini", yaxis: "y2", line: {color: "#dc2626", width: 2.5, dash: "dash"}}
+  ], {
+    title: "Wages & Inequality (Sraffian Bottleneck Effect)",
+    xaxis: {title: "Technology (α)"},
+    yaxis: {title: "Real Wage w"},
+    yaxis2: {title: "Gini Coefficient", overlaying: "y", side: "right", range: [0, 1]},
+    legend: {orientation: "h", y: -0.26},
+    margin: {t: 45, b: 85, l: 55, r: 55}
+  }, {responsive: true});
+
+  return div;
+}
+```
+
+---
+
+## Layer S4: Fluid Dynamics (Fokker-Planck PDE) vs. 10,000-Agent Monte Carlo
+
+Here we evolve the full coupled system over $t \in [0, 35]$ years using **both** our finite-volume Chang-Cooper Fokker-Planck PDE solver and a vectorized 10,000-agent Euler-Maruyama Monte Carlo simulation.
+
+::: {.control-panel}
+```{ojs}
+//| echo: false
+viewof s4Model = Inputs.select(
+  ["task_based", "ces", "cobb_douglas"],
+  {
+    label: "Dynamic Economy Model",
+    value: "task_based",
+    format: d => ({
+      task_based: "Task-Based (Augmenting → Eclipsing)",
+      ces: "CES (σ = 1.6 Gross Substitutes)",
+      cobb_douglas: "Cobb-Douglas (Constant Labor Share)"
+    })[d]
+  }
+)
+```
+:::
+
+```{ojs}
+//| echo: false
+{
+  const s = modelData.s4[s4Model];
+  const lastGini = s.gini_pde[s.gini_pde.length - 1];
+  const lastTop5 = s.top5_pde[s.top5_pde.length - 1];
+  const lastLS = s.labor_share_pde[s.labor_share_pde.length - 1];
+
+  return html`<div class="metric-strip">
+    <div class="metric-card">
+      <div class="metric-label">PDE ↔ MC KS Distance</div>
+      <div class="metric-value">${(s.ks_distance * 100).toFixed(2)}%</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">PDE Mass Error</div>
+      <div class="metric-value">${s.mass_error.toExponential(1)}</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Final Labor Share</div>
+      <div class="metric-value">${(lastLS * 100).toFixed(1)}%</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Final Top-5% Income Share</div>
+      <div class="metric-value">${(lastTop5 * 100).toFixed(1)}%</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Final Gini</div>
+      <div class="metric-value">${lastGini.toFixed(3)}</div>
+    </div>
+  </div>`;
+}
+
+{
+  const s = modelData.s4[s4Model];
+  const div = html`<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+    <div id="f1" style="height:380px;"></div>
+    <div id="f2" style="height:380px;"></div>
+  </div>`;
+
+  Plotly.newPlot(div.querySelector("#f1"), [
+    {x: s.x_pde, y: s.g_init, name: "PDE Density (t = 0)", line: {color: "#94a3b8", width: 2, dash: "dot"}},
+    {x: s.x_pde, y: s.g_final, name: "PDE Density (t = 35)", line: {color: "#2563eb", width: 3}},
+    {x: s.mc_bins, y: s.mc_density, name: "Monte Carlo (10,000 agents, t = 35)", mode: "markers", marker: {color: "#dc2626", size: 6, opacity: 0.8}}
+  ], {
+    title: "Wealth/State Density: Fluid PDE vs. Monte Carlo (Log-Log)",
+    xaxis: {title: "Agent State x (θ = 2.0 class cutoff)", type: "log"},
+    yaxis: {title: "Density g(x, t)", type: "log", range: [-4.5, 0.5]},
+    shapes: [{type: "line", x0: 2.0, x1: 2.0, y0: 1e-5, y1: 3, line: {color: "#0f172a", width: 1.5, dash: "dash"}}],
+    legend: {orientation: "h", y: -0.26},
+    margin: {t: 45, b: 85, l: 60, r: 20}
+  }, {responsive: true});
+
+  Plotly.newPlot(div.querySelector("#f2"), [
+    {x: s.t, y: s.labor_share_pde, name: "Labor Share (PDE)", line: {color: "#2563eb", width: 3}},
+    {x: s.t, y: s.labor_share_mc, name: "Labor Share (Monte Carlo)", line: {color: "#dc2626", width: 2, dash: "dot"}},
+    {x: s.t, y: s.gini_pde, name: "Income Gini (PDE)", line: {color: "#9333ea", width: 2.5, dash: "dash"}}
+  ], {
+    title: "Macro Trajectory Over 35 Years (g_α = 3.5%/yr)",
+    xaxis: {title: "Time t (years)"},
+    yaxis: {title: "Share / Index", range: [0, 1]},
+    legend: {orientation: "h", y: -0.26},
+    margin: {t: 45, b: 85, l: 55, r: 20}
+  }, {responsive: true});
+
+  return div;
+}
+```
+
+---
+
+## 3. Real-World Empirical Tie-Back (US Macroeconomic Benchmarks)
+
+| Empirical Stylized Fact | Observed US Data | Model Prediction | Verdict |
+| :--- | :--- | :--- | :--- |
+| **Labor Share of GDP** (BEA / FRED) | Fell from **~65%** (1950–80) to **~56–59%** (2015–24) | Cobb-Douglas frozen at 65%; CES ($\sigma=1.6$) drifts down; Task-Based falls 65% $\to$ 14% (unregulated eclipse) | Real data already departs from Cobb-Douglas toward early displacement; Task-Based bounds the extreme unregulated AI limit. |
+| **Two-Class Income Shape** (US IRS / Yakovenko) | Bottom **93–96%** exponential; Top **4–7%** Pareto ($\mu_P \approx 1.4\text{--}1.8$) | Exact Fokker-Planck solution yields Gaussian/exponential bulk + Pareto tail | Strong structural match from additive worker vs. multiplicative capital dynamics. |
+| **Top-5% Share & Gini** (Census / WID) | Pre-tax Top-5%: **22% (1980) $\to$ ~38% (2022)**; Income Gini **~0.49**; Wealth Gini **~0.83** | CES (35y): Top-5% **37%**, Gini **0.33**; Task-Based (35y): Top-5% **86%**, Gini **0.83** | Reality sits between CES and early Task-Based due to taxes/transfers/pensions (while US *wealth* Gini is already ~0.83). |
+| **Intermediate Input Share $\gamma$** (BEA I-O) | Intermediate inputs **~40–45%** of gross output; luxury/services draw **~0.25–0.40** from basic sectors | $\gamma \in [0.25, 0.50]$ under Baumol bottleneck stabilizes real wages & normal output | Explains why hard-to-automate basic/service sectors act as a natural Sraffian wage stabilizer. |
+
+---
+
+## Section S5: Where This Model Lies (Explicit Assumptions & Boundaries)
+
+Every clean economic model is a deliberate caricature. Five explicit assumptions bound these results:
+
+1. **Disembodied Technology Growth:** $\alpha(t)$ grows exogenously at rate $g_\alpha$ rather than via an explicit R&D sector funded out of profits.
+2. **Sharp Class Dichotomy:** Agents below $\theta$ earn strictly wages and agents above $\theta$ earn strictly profits; real economies include hybrid middle-class households holding pensions/equities.
+3. **No Government or Transfers:** There are no capital taxes, UBIs, or fiscal stabilizers—so the demand-collapse / Gini-surge trajectory represents an *unregulated baseline*.
+4. **Closed Economy:** No international trade or offshoring of normal vs. luxury production.
+5. **No Endogenous New-Task Reinstatement:** While our Task-Based form models augmenting-then-eclipsing displacement, we leave Acemoglu–Restrepo's endogenous creation of *new* human-centric tasks as a future extension.
